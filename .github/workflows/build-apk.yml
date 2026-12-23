@@ -12,16 +12,16 @@ jobs:
       - name: Descargar código
         uses: actions/checkout@v4
 
-      - name: Configurar Node.js 20
+      - name: Configurar Node.js 22
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
 
-      - name: Configurar Java 17
+      - name: Configurar Java 21
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
-          java-version: '17'
+          java-version: '21'
 
       - name: Restaurar caché de Gradle
         uses: actions/cache@v4
@@ -29,9 +29,9 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: gradle-liria-${{ hashFiles('package.json') }}
+          key: gradle-liria-v2-${{ hashFiles('package.json') }}
           restore-keys: |
-            gradle-liria-
+            gradle-liria-v2-
 
       - name: Instalar dependencias y compilar Web App
         run: |
@@ -39,11 +39,31 @@ jobs:
           npm install @capacitor/core@^6.2.0 @capacitor/cli@^6.2.0 @capacitor/android@^6.2.0 --legacy-peer-deps
           npm run build
 
-      - name: Crear proyecto Android y habilitar conexión local
+      - name: Crear proyecto Android y blindar permisos y red local
         run: |
           rm -rf android
           npx cap add android
-          sed -i 's/<application/<application android:usesCleartextTraffic="true"/g' android/app/src/main/AndroidManifest.xml
+          python3 -c '
+          p = "android/app/src/main/AndroidManifest.xml"
+          txt = open(p, encoding="utf-8").read()
+          if "usesCleartextTraffic" not in txt:
+              txt = txt.replace("<application", "<application android:usesCleartextTraffic=\"true\"", 1)
+          permisos = [
+              "android.permission.INTERNET",
+              "android.permission.ACCESS_NETWORK_STATE",
+              "android.permission.RECORD_AUDIO",
+              "android.permission.MODIFY_AUDIO_SETTINGS",
+              "android.permission.WAKE_LOCK"
+          ]
+          ins = ""
+          for perm in permisos:
+              if perm not in txt:
+                  ins += f"    <uses-permission android:name=\"{perm}\" />\n"
+          if "<queries>" not in txt:
+              ins += "    <queries><intent><action android:name=\"android.intent.action.MAIN\" /><category android:name=\"android.intent.category.LAUNCHER\" /></intent></queries>\n"
+          txt = txt.replace("<application", ins + "    <application", 1)
+          open(p, "w", encoding="utf-8").write(txt)
+          '
           mkdir -p android/app/src/main/java/com/liria/assistant/android
           cp -f android-extras/*.java android/app/src/main/java/com/liria/assistant/android/ 2>/dev/null || true
           npx cap sync android
@@ -52,7 +72,7 @@ jobs:
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon --max-workers=2 || (sleep 12 && ./gradlew assembleDebug --no-daemon --max-workers=2)
+          ./gradlew assembleDebug --no-daemon --max-workers=2 || (sleep 15 && ./gradlew assembleDebug --no-daemon --max-workers=2)
 
       - name: Publicar APK descargable
         uses: actions/upload-artifact@v4
