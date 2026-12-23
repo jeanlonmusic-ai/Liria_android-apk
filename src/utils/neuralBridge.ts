@@ -2,11 +2,11 @@ const NEURAL_BASE_URL = 'http://127.0.0.1:5050';
 
 export interface NeuralStatus {
   online: boolean;
-  estado?: string;
+  estado: string;
   bateria?: Record<string, any>;
 }
 
-export async function checkNeuralStatus(): Promise<NeuralStatus> {
+export async function obtenerEstadoNucleo1000x(): Promise<NeuralStatus> {
   try {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 3000);
@@ -17,19 +17,21 @@ export async function checkNeuralStatus(): Promise<NeuralStatus> {
     });
     clearTimeout(timeoutId);
 
-    if (!res.ok) return { online: false };
+    if (!res.ok) {
+      return { online: false, estado: 'Desconectada (Inicia Termux)' };
+    }
     const data = await res.json();
     return {
       online: Boolean(data.ok),
-      estado: data.estado || 'Núcleo 1000x activo',
+      estado: data.estado || 'Núcleo 1000x activo en Termux',
       bateria: data.bateria || {},
     };
   } catch {
-    return { online: false };
+    return { online: false, estado: 'Desconectada (Inicia Termux)' };
   }
 }
 
-export async function sendToNeuralNetwork(
+export async function consultarNucleo1000x(
   texto: string,
   hablar: boolean = false
 ): Promise<{ ok: boolean; respuesta: string }> {
@@ -71,3 +73,6 @@ export async function sendToNeuralNetwork(
     };
   }
 }
+
+export const checkNeuralStatus = obtenerEstadoNucleo1000x;
+export const sendToNeuralNetwork = consultarNucleo1000x;
