@@ -1,3 +1,5 @@
+import { consultarNucleo1000x } from './neuralBridge';
+
 export interface WakeWordResult {
   triggered: boolean;
   command: string;
@@ -154,4 +156,35 @@ export function clampTacticalMarkers(markers: TacticalMarker[]): TacticalMarker[
     x: Math.max(6, Math.min(94, Math.round(m.x))),
     y: Math.max(6, Math.min(94, Math.round(m.y))),
   }));
+}
+
+export interface LiriaCommandResult {
+  reply: string;
+  respuesta: string;
+  action?: string;
+  ok: boolean;
+  source: 'neural' | 'local';
+}
+
+export async function processLiriaCommand(
+  command: string,
+  hablar: boolean = false
+): Promise<LiriaCommandResult> {
+  const clean = (command || '').trim();
+  if (!clean) {
+    return {
+      ok: false,
+      reply: 'Dime qué necesitas que haga.',
+      respuesta: 'Dime qué necesitas que haga.',
+      source: 'local',
+    };
+  }
+
+  const res = await consultarNucleo1000x(clean, hablar);
+  return {
+    ok: res.ok,
+    reply: res.respuesta,
+    respuesta: res.respuesta,
+    source: res.ok ? 'neural' : 'local',
+  };
 }
