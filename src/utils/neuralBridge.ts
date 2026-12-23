@@ -1,75 +1,73 @@
-const NEURAL_API_URL = "http://127.0.0.1:5050";
+const NEURAL_BASE_URL = 'http://127.0.0.1:5050';
 
-export interface EstadoNucleo {
-  enLinea: boolean;
-  mensajeEstado: string;
-  bateria?: {
-    percentage?: number;
-    temperature?: number;
-    status?: string;
-  };
+export interface NeuralStatus {
+  online: boolean;
+  estado?: string;
+  bateria?: Record<string, any>;
 }
 
-export async function obtenerEstadoNucleo1000x(): Promise<EstadoNucleo> {
+export async function checkNeuralStatus(): Promise<NeuralStatus> {
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 2000);
-    const res = await fetch(`${NEURAL_API_URL}/api/estado`, {
-      method: "GET",
+    const timeoutId = setTimeout(() => controller.abort(), 3000);
+
+    const res = await fetch(`${NEURAL_BASE_URL}/api/estado`, {
+      method: 'GET',
       signal: controller.signal,
     });
-    clearTimeout(timer);
+    clearTimeout(timeoutId);
 
-    if (res.ok) {
-      const data = await res.json();
-      return {
-        enLinea: Boolean(data.ok),
-        mensajeEstado: data.estado || "Núcleo 1000x activo en puerto 5050",
-        bateria: data.bateria,
-      };
-    }
+    if (!res.ok) return { online: false };
+    const data = await res.json();
+    return {
+      online: Boolean(data.ok),
+      estado: data.estado || 'Núcleo 1000x activo',
+      bateria: data.bateria || {},
+    };
   } catch {
-    // El servidor en Termux aún no está encendido
+    return { online: false };
   }
-
-  return {
-    enLinea: false,
-    mensajeEstado:
-      "Núcleo Termux desconectado (ejecuta bash ~/red_neuronal/arranque_silencioso.sh)",
-  };
 }
 
-export async function enviarComandoNucleo1000x(
+export async function sendToNeuralNetwork(
   texto: string,
-  hablarPorVoz = true
+  hablar: boolean = false
 ): Promise<{ ok: boolean; respuesta: string }> {
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 15000);
-    const res = await fetch(`${NEURAL_API_URL}/`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
+    const timeoutId = setTimeout(() => controller.abort(), 20000);
+
+    const res = await fetch(`${NEURAL_BASE_URL}/api/chat`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
       body: JSON.stringify({
         texto,
-        hablar: hablarPorVoz,
+        message: texto,
+        hablar,
       }),
       signal: controller.signal,
     });
-    clearTimeout(timer);
+    clearTimeout(timeoutId);
 
-    if (res.ok) {
-      const data = await res.json();
-      if (data.ok && data.respuesta) {
-        return { ok: true, respuesta: data.respuesta };
-      }
+    if (!res.ok) {
+      return {
+        ok: false,
+        respuesta: 'Error de comunicación con el núcleo neuronal en Termux.',
+      };
     }
-  } catch {
-    // Error de red local
-  }
 
-  return {
-    ok: false,
-    respuesta:
-      "No pude conectar con el Núcleo 1000x en el puerto 5050. Abre Termux y ejecuta: bash ~/red_neuronal/arranque_silencioso.sh",
-  };
+    const data = await res.json();
+    return {
+      ok: Boolean(data.ok),
+      respuesta: data.respuesta || 'Orden procesada por el núcleo.',
+    };
+  } catch {
+    return {
+      ok: false,
+      respuesta:
+        'No pude conectar con Liria en Termux (puerto 5050). Abre Termux y ejecuta: bash ~/red_neuronal/arranque_silencioso.sh',
+    };
+  }
 }
