@@ -1,0 +1,120 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Liria creator profile, voice/face biometric signatures, and autonomous preferences.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "creatorName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "voiceSignature": { "type": "string", "maxLength": 200 },
+        "faceSignature": { "type": "string", "maxLength": 200 },
+        "wakeTime": { "type": "string", "maxLength": 10 },
+        "personalityTone": { "type": "string", "enum": ["cercana", "analitica", "protectora"], "maxLength": 20 },
+        "proactiveMode": { "type": "boolean" },
+        "backgroundWakeWord": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "creatorName", "wakeTime", "personalityTone", "proactiveMode", "backgroundWakeWord", "createdAt", "updatedAt"]
+    },
+    "MemoryFact": {
+      "title": "MemoryFact",
+      "description": "Learned personal preference, routine, or game mastery note remembered by Liria.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "category": { "type": "string", "enum": ["preferencia", "rutina", "juego", "persona", "aprendizaje"], "maxLength": 30 },
+        "fact": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "confidence": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "category", "fact", "confidence", "createdAt"]
+    },
+    "SmartDevice": {
+      "title": "SmartDevice",
+      "description": "Connected smart home device state managed by Liria.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "room": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "category": { "type": "string", "enum": ["luz", "clima", "seguridad", "audio", "tv", "energia"], "maxLength": 24 },
+        "isOn": { "type": "boolean" },
+        "level": { "type": "number" },
+        "detail": { "type": "string", "maxLength": 120 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "room", "category", "isOn", "level", "detail", "updatedAt"]
+    },
+    "AgendaItem": {
+      "title": "AgendaItem",
+      "description": "Daily agenda task or personalized wake-up alarm.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "time": { "type": "string", "minLength": 1, "maxLength": 16 },
+        "type": { "type": "string", "enum": ["despertador", "reunion", "juego", "recordatorio"], "maxLength": 24 },
+        "completed": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "time", "type", "completed", "createdAt", "updatedAt"]
+    },
+    "CreativeProject": {
+      "title": "CreativeProject",
+      "description": "Generated game project or manga/comic chapter saved by Liria.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "kind": { "type": "string", "enum": ["game", "manga"], "maxLength": 16 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "tier": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "summary": { "type": "string", "maxLength": 600 },
+        "payloadJson": { "type": "string", "maxLength": 450000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "kind", "title", "tier", "summary", "payloadJson", "createdAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Persistent conversation message between creator and Liria.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "role": { "type": "string", "enum": ["user", "liria"], "maxLength": 16 },
+        "content": { "type": "string", "minLength": 1, "maxLength": 12000 },
+        "emotion": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "role", "content", "emotion", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Creator profile and Liria preferences owned exclusively by userId."
+    },
+    "/users/{userId}/memories/{memoryId}": {
+      "schema": { "$ref": "#/entities/MemoryFact" },
+      "description": "Long-term learned facts about the creator."
+    },
+    "/users/{userId}/devices/{deviceId}": {
+      "schema": { "$ref": "#/entities/SmartDevice" },
+      "description": "Smart home devices controlled by Liria."
+    },
+    "/users/{userId}/agenda/{itemId}": {
+      "schema": { "$ref": "#/entities/AgendaItem" },
+      "description": "Daily agenda items and wake-up alarms."
+    },
+    "/users/{userId}/creations/{creationId}": {
+      "schema": { "$ref": "#/entities/CreativeProject" },
+      "description": "Saved games and manga chapters generated in Studio."
+    },
+    "/users/{userId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Persistent conversation history with Liria."
+    }
+  }
+}

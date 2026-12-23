@@ -1,0 +1,6 @@
+{
+  "name": "Liria — Asistente Personal Autónoma",
+  "description": "Compañera inteligente con voz humana, control del hogar y teléfono, estudio de videojuegos y manga, coaching táctico y modo flotante instalable.",
+  "requestFramePermissions": ["camera", "microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,218 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function hasValidParentUser(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId))
+        && get(/databases/$(database)/documents/users/$(userId)).data.uid == request.auth.uid;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'creatorName', 'wakeTime', 'personalityTone',
+          'proactiveMode', 'backgroundWakeWord', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'creatorName', 'voiceSignature', 'faceSignature', 'wakeTime',
+          'personalityTone', 'proactiveMode', 'backgroundWakeWord', 'createdAt', 'updatedAt'
+        ])
+        && data.uid == userId
+        && isValidId(data.uid)
+        && data.creatorName is string && data.creatorName.size() >= 1 && data.creatorName.size() <= 80
+        && (!('voiceSignature' in data) || (data.voiceSignature is string && data.voiceSignature.size() <= 200))
+        && (!('faceSignature' in data) || (data.faceSignature is string && data.faceSignature.size() <= 200))
+        && data.wakeTime is string && data.wakeTime.size() >= 1 && data.wakeTime.size() <= 10
+        && data.personalityTone in ['cercana', 'analitica', 'protectora']
+        && data.proactiveMode is bool
+        && data.backgroundWakeWord is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMemoryFact(data, userId) {
+      return data.keys().hasAll(['ownerId', 'category', 'fact', 'confidence', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'category', 'fact', 'confidence', 'createdAt'])
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.category in ['preferencia', 'rutina', 'juego', 'persona', 'aprendizaje']
+        && data.fact is string && data.fact.size() >= 1 && data.fact.size() <= 500
+        && data.confidence is number && data.confidence >= 0 && data.confidence <= 1
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSmartDevice(data, userId) {
+      return data.keys().hasAll(['ownerId', 'name', 'room', 'category', 'isOn', 'level', 'detail', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'name', 'room', 'category', 'isOn', 'level', 'detail', 'updatedAt'])
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.room is string && data.room.size() >= 1 && data.room.size() <= 60
+        && data.category in ['luz', 'clima', 'seguridad', 'audio', 'tv', 'energia']
+        && data.isOn is bool
+        && data.level is number && data.level >= 0 && data.level <= 100
+        && data.detail is string && data.detail.size() <= 120
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAgendaItem(data, userId) {
+      return data.keys().hasAll(['ownerId', 'title', 'time', 'type', 'completed', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'title', 'time', 'type', 'completed', 'createdAt', 'updatedAt'])
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && data.time is string && data.time.size() >= 1 && data.time.size() <= 16
+        && data.type in ['despertador', 'reunion', 'juego', 'recordatorio']
+        && data.completed is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCreativeProject(data, userId) {
+      return data.keys().hasAll(['ownerId', 'kind', 'title', 'tier', 'summary', 'payloadJson', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'kind', 'title', 'tier', 'summary', 'payloadJson', 'createdAt'])
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.kind in ['game', 'manga']
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.tier is string && data.tier.size() >= 1 && data.tier.size() <= 40
+        && data.summary is string && data.summary.size() <= 600
+        && data.payloadJson is string && data.payloadJson.size() <= 450000
+        && data.createdAt is timestamp;
+    }
+
+    function isValidChatMessage(data, userId) {
+      return data.keys().hasAll(['ownerId', 'role', 'content', 'emotion', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'role', 'content', 'emotion', 'createdAt'])
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.role in ['user', 'liria']
+        && data.content is string && data.content.size() >= 1 && data.content.size() <= 12000
+        && data.emotion is string && data.emotion.size() <= 40
+        && data.createdAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'creatorName', 'voiceSignature', 'faceSignature', 'wakeTime',
+          'personalityTone', 'proactiveMode', 'backgroundWakeWord', 'updatedAt'
+        ]);
+      allow delete: if isValidId(userId) && isOwner(userId);
+
+      match /memories/{memoryId} {
+        allow get: if isValidId(userId) && isValidId(memoryId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(memoryId)
+          && isOwner(userId)
+          && isValidMemoryFact(incoming(), userId)
+          && incoming().createdAt == request.time
+          && hasValidParentUser(userId);
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(memoryId) && isOwner(userId);
+      }
+
+      match /devices/{deviceId} {
+        allow get: if isValidId(userId) && isValidId(deviceId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(deviceId)
+          && isOwner(userId)
+          && isValidSmartDevice(incoming(), userId)
+          && incoming().updatedAt == request.time
+          && hasValidParentUser(userId);
+        allow update: if isValidId(userId)
+          && isValidId(deviceId)
+          && isOwner(userId)
+          && isValidSmartDevice(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['isOn', 'level', 'detail', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(deviceId) && isOwner(userId);
+      }
+
+      match /agenda/{itemId} {
+        allow get: if isValidId(userId) && isValidId(itemId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(itemId)
+          && isOwner(userId)
+          && isValidAgendaItem(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasValidParentUser(userId);
+        allow update: if isValidId(userId)
+          && isValidId(itemId)
+          && isOwner(userId)
+          && isValidAgendaItem(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'time', 'type', 'completed', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(itemId) && isOwner(userId);
+      }
+
+      match /creations/{creationId} {
+        allow get: if isValidId(userId) && isValidId(creationId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(creationId)
+          && isOwner(userId)
+          && isValidCreativeProject(incoming(), userId)
+          && incoming().createdAt == request.time
+          && hasValidParentUser(userId);
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(creationId) && isOwner(userId);
+      }
+
+      match /messages/{messageId} {
+        allow get: if isValidId(userId) && isValidId(messageId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(messageId)
+          && isOwner(userId)
+          && isValidChatMessage(incoming(), userId)
+          && incoming().createdAt == request.time
+          && hasValidParentUser(userId);
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(messageId) && isOwner(userId);
+      }
+    }
+  }
+}
