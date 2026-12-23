@@ -17,11 +17,12 @@ jobs:
         with:
           node-version: '20'
 
-      - name: Configurar Java 17
+      - name: Configurar Java 17 y caché Gradle
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: '17'
+          cache: 'gradle'
 
       - name: Instalar dependencias y compilar Web App
         run: |
@@ -29,7 +30,7 @@ jobs:
           npm install @capacitor/core@^6.2.0 @capacitor/cli@^6.2.0 @capacitor/android@^6.2.0 --legacy-peer-deps
           npm run build
 
-      - name: Crear proyecto Android y habilitar tráfico local HTTP
+      - name: Crear proyecto Android y habilitar conexión local
         run: |
           rm -rf android
           npx cap add android
@@ -42,7 +43,7 @@ jobs:
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew assembleDebug --no-daemon --max-workers=2 || (sleep 12 && ./gradlew assembleDebug --no-daemon --max-workers=2)
 
       - name: Publicar APK descargable
         uses: actions/upload-artifact@v4
