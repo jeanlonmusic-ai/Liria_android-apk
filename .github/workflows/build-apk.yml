@@ -39,11 +39,25 @@ jobs:
           npm install @capacitor/core@^6.2.0 @capacitor/cli@^6.2.0 @capacitor/android@^6.2.0 --legacy-peer-deps
           npm run build
 
-      - name: Crear proyecto Android y blindar permisos y red local
+      - name: Crear proyecto Android y unificar plugins y permisos
         run: |
           rm -rf android
           npx cap add android
+          mkdir -p android/app/src/main/java/com/liria/assistant/android android/app/src/main/res/xml
+          cp -f android-extras/*.java android/app/src/main/java/com/liria/assistant/android/ 2>/dev/null || true
+          cp -f android-extras/*.xml android/app/src/main/res/xml/ 2>/dev/null || true
+          rm -f android/app/src/main/res/xml/AndroidManifest.xml
           python3 -c '
+          import glob, re
+
+          # 1. Unificar package en todos los archivos .java para que se vean entre sí
+          for jf in glob.glob("android/app/src/main/java/com/liria/assistant/android/*.java"):
+              c = open(jf, encoding="utf-8").read()
+              c = re.sub(r"^\s*package\s+[^;]+;\s*", "", c)
+              c = "package com.liria.assistant.android;\n\n" + c
+              open(jf, "w", encoding="utf-8").write(c)
+
+          # 2. Blindar AndroidManifest.xml (HTTP local, permisos, servicios y queries)
           p = "android/app/src/main/AndroidManifest.xml"
           txt = open(p, encoding="utf-8").read()
           if "usesCleartextTraffic" not in txt:
@@ -53,6 +67,10 @@ jobs:
               "android.permission.ACCESS_NETWORK_STATE",
               "android.permission.RECORD_AUDIO",
               "android.permission.MODIFY_AUDIO_SETTINGS",
+              "android.permission.FOREGROUND_SERVICE",
+              "android.permission.FOREGROUND_SERVICE_MICROPHONE",
+              "android.permission.FOREGROUND_SERVICE_SPECIAL_USE",
+              "android.permission.POST_NOTIFICATIONS",
               "android.permission.WAKE_LOCK"
           ]
           ins = ""
@@ -62,10 +80,13 @@ jobs:
           if "<queries>" not in txt:
               ins += "    <queries><intent><action android:name=\"android.intent.action.MAIN\" /><category android:name=\"android.intent.category.LAUNCHER\" /></intent></queries>\n"
           txt = txt.replace("<application", ins + "    <application", 1)
+
+          if "LiriaBackgroundService" not in txt:
+              svc = "        <service android:name=\".LiriaBackgroundService\" android:enabled=\"true\" android:exported=\"false\" android:foregroundServiceType=\"microphone|specialUse\" />\n    </application>"
+              txt = txt.replace("</application>", svc, 1)
+
           open(p, "w", encoding="utf-8").write(txt)
           '
-          mkdir -p android/app/src/main/java/com/liria/assistant/android
-          cp -f android-extras/*.java android/app/src/main/java/com/liria/assistant/android/ 2>/dev/null || true
           npx cap sync android
 
       - name: Compilar APK de Android
