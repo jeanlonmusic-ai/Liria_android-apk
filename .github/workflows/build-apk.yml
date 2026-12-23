@@ -29,14 +29,12 @@ jobs:
           npm install @capacitor/core@^6.2.0 @capacitor/cli@^6.2.0 @capacitor/android@^6.2.0 --legacy-peer-deps
           npm run build
 
-      - name: Crear proyecto Android y copiar extras
+      - name: Crear proyecto Android y habilitar tráfico local HTTP
         run: |
           rm -rf android
           npx cap add android
+          sed -i 's/<application/<application android:usesCleartextTraffic="true"/g' android/app/src/main/AndroidManifest.xml
           mkdir -p android/app/src/main/java/com/liria/assistant/android
-          if [ -f android-extras/AndroidManifest.xml ]; then
-            cp android-extras/AndroidManifest.xml android/app/src/main/AndroidManifest.xml
-          fi
           cp -f android-extras/*.java android/app/src/main/java/com/liria/assistant/android/ 2>/dev/null || true
           npx cap sync android
 
